@@ -63,8 +63,7 @@ async function runSetup(gameDir: string, isWindows: boolean, dataDir: string) {
   await installUE4SS();
 
   console.log('');
-  logger.info(`The App should now be setup. Every launch will check for updates to the mod files and install them then.`);
-  process.exit(0);
+  logger.success(`Application Setup Completed.`);
 }
 
 async function copyGameFiles(gameDir: string, dataDir: string) {
