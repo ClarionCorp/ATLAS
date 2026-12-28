@@ -1,5 +1,5 @@
 local ModName = "ATLASHostMod"
-local ModVersion = "1.3.0"
+local ModVersion = "1.4.0"
 
 -- Hosts ATLAS Servers. Players can join with ATLASClientMod.
 -- Host is forced to spectate, playing and hosting not supported yet.
@@ -29,6 +29,7 @@ local GameData = require("gamedata")
 local Info = require("info")
 local Commands = require("commands")
 local Lobby = require("lobby")
+local Micropatch = require("micropatch")
 
 local DA = "/Game/Prometheus/DataAssets/"
 local GAME_MAPS = "/Game/Prometheus/Maps/GameMap/"
@@ -941,6 +942,15 @@ end
 
 -- The checks this config turns on, with the label their errors are logged under.
 local Checks = {}
+
+Micropatch.Init({
+  Log = Log,
+  Decode = Commands.Decode,
+  Quote = Quote,
+  GetLocalPlayerController = GetLocalPlayerController,
+})
+Checks[#Checks + 1] = { "Micropatch", Micropatch.Check } -- first, so the patch is in before a match can start
+
 if HostConfig.customLobby then
   Lobby.Init({
     Log = Log,
@@ -971,6 +981,18 @@ local function RequireGameMode()
     return true
 end
 
+-- Applies micropatch.json again, for trying out changes without a restart. Must run on the game thread.
+local function ReloadMicropatch()
+  local gm = GetGameMode()
+  if not gm then return Fail("PMGameModeGame not found (are you hosting?)") end
+  return Micropatch.Apply(gm)
+end
+
+RegisterConsoleCommandHandler("micropatch", function(FullCommand, Parameters, Ar)
+  ExecuteInGameThread(ReloadMicropatch)
+  return true
+end)
+
 Commands.Init(Log, {
     host = function(map, format, role)
         local function Lower(s) return s and s:lower() end
@@ -985,6 +1007,7 @@ Commands.Init(Log, {
     stop = ForceStop,
     forcestop = ForceStop,
     phase = SetPhase,
+    micropatch = ReloadMicropatch,
 }, Info.AddCommandResult)
 Checks[#Checks + 1] = { "Commands", function() Commands.Step() end }
 

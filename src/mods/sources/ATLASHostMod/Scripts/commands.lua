@@ -14,11 +14,14 @@ local QueuePath, TakenPath = nil, nil
 local Queue = {}
 
 -- Minimal JSON decoder (objects, arrays, strings, numbers, true/false/null). Errors with a message on bad input.
+-- With rawDepth, values that many levels deep are checked but returned as their JSON text, which keeps nulls and empty objects.
+-- Objects above that depth become lists of { key, value } in file order, with isObject set.
 local ESCAPES = { b = "\b", f = "\f", n = "\n", r = "\r", t = "\t", ['"'] = '"', ["\\"] = "\\", ["/"] = "/" }
 local LITERALS = { { "true", true }, { "false", false }, { "null", nil } }
 
-local function Decode(s)
+local function Decode(s, rawDepth)
     local pos = 1
+    local depth = 0
     local function Fail(what) error(string.format("%s at character %d", what, pos), 0) end
     local function Skip() pos = s:find("[^ \t\r\n]", pos) or #s + 1 end
     local function Peek() return s:sub(pos, pos) end
@@ -74,18 +77,21 @@ local function Decode(s)
         end
     end
 
-    function Value()
-        Skip()
+    local function Parse()
         local c = Peek()
         if c == "{" then
-            local obj = {}
+            local obj = rawDepth and { isObject = true } or {}
             Items("}", function()
                 if Peek() ~= '"' then Fail("expected a key") end
                 local key = String()
                 Skip()
                 if Peek() ~= ":" then Fail("expected ':'") end
                 pos = pos + 1
-                obj[key] = Value()
+                if rawDepth then
+                    obj[#obj + 1] = { key, Value() }
+                else
+                    obj[key] = Value()
+                end
             end)
             return obj
         elseif c == "[" then
@@ -110,11 +116,23 @@ local function Decode(s)
         Fail("unexpected '" .. c .. "'")
     end
 
+    function Value()
+        Skip()
+        local start = pos
+        depth = depth + 1
+        local value = Parse()
+        depth = depth - 1
+        if depth == rawDepth then return s:sub(start, pos - 1) end
+        return value
+    end
+
     local value = Value()
     Skip()
     if pos <= #s then Fail("trailing data") end
     return value
 end
+
+Commands.Decode = Decode
 
 -- Reads and deletes the taken file, queueing each valid line. False when there's no taken file.
 local function ReadTaken()
