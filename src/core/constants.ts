@@ -1,6 +1,6 @@
 // Just for some helpful global consts
 
-export const version = '2.0';
+export const version = '2.0.0';
 
 export const CCAPI = "https://api.clarioncorp.net";
 // export const AppAPI = "https://api.aimis.app";

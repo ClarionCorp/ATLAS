@@ -7,7 +7,7 @@
     "typecheck": "bun check",
     "zip": "bun run scripts/zip-mods.ts",
     "start": "bun run src/index.ts",
-    "build": "bun run zip && bun build --compile src/index.ts --outfile dist/atlas"
+    "build": "bun run scripts/build.ts"
   },
   "devDependencies": {
     "@types/bun": "latest"
