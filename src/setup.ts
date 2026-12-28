@@ -1,10 +1,12 @@
 import { confirm, input } from "@inquirer/prompts";
-import { defaultLinuxPath, defaultWindowsPath } from "./core/constants";
+import { defaultLinuxPath, defaultWindowsPath, UE4SS_URL } from "./core/constants";
 import { appLogger } from "./core/logger";
 import os from "node:os";
 import fs from "node:fs";
 import path, { join } from "node:path";
 import { cp } from "node:fs/promises";
+import AdmZip from "adm-zip";
+import { getUE4SSDir } from "./core/data";
 
 const logger = appLogger('Setup');
 
@@ -58,7 +60,11 @@ export async function StartSetup(dataDir: string) {
 
 async function runSetup(gameDir: string, isWindows: boolean, dataDir: string) {
   await copyGameFiles(gameDir, dataDir);
+  await installUE4SS();
 
+  console.log('');
+  logger.info(`The App should now be setup. Every launch will check for updates to the mod files and install them then.`);
+  process.exit(0);
 }
 
 async function copyGameFiles(gameDir: string, dataDir: string) {
@@ -66,4 +72,16 @@ async function copyGameFiles(gameDir: string, dataDir: string) {
   logger.info(`Copying files from ${gameDir} to ${joined}... (This may take a few minutes)`);
   await cp(gameDir, joined, { recursive: true });
   logger.success(`Copied files to data directory!`);
+}
+
+async function installUE4SS() {
+  logger.info(`Downloading UE4SS...`);
+  const res = await fetch(UE4SS_URL);
+  if (!res.ok) { throw new Error(`Download failed: ${res.status} ${res.statusText}`) };
+
+  logger.info(`Extracting UE4SS to data directory...`);
+  const zip = new AdmZip(Buffer.from(await res.arrayBuffer()));
+  const destDir = getUE4SSDir();
+  zip.extractAllTo(destDir, true); // true overwrites existing files (shouldn't really be any but whatever)
+  logger.success(`Extracted UE4SS!`);
 }

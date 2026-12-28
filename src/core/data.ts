@@ -16,3 +16,8 @@ export function getDataDir(): string {
       return join(process.env.XDG_DATA_HOME ?? join(home, ".local", "share"), dataDirName);
   }
 }
+
+export function getUE4SSDir(): string {
+  const dataDir = getDataDir();
+  return join(dataDir, 'Game', 'OmegaStrikers', 'Binaries', 'Win64');
+}
