@@ -5,6 +5,7 @@ import { mkdir } from "node:fs/promises";
 import { appLogger } from "./core/logger";
 import { updateMods } from "./core/updater";
 import { runGame } from "./core/game";
+import { startConsole } from "./core/console";
 
 const logger = appLogger('App');
 const gameLogger = appLogger('Game');
@@ -22,10 +23,12 @@ async function main() {
   logger.info("Checking for mod updates...");
   await updateMods();
 
+  const stopConsole = await startConsole();
   const exitCode = await runGame(["-atlasHost", "-customLobby", "-nullrhi", "-nosound"], (line) => {
     if (line.includes("[ATLASHostMod]")) serverLogger.info(line)
     else gameLogger.verbose(line);
   });
+  stopConsole();
   console.log('');
   logger.info(`Game exited with code ${exitCode}`);
 }
