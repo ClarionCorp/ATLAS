@@ -1,41 +1,42 @@
 import { confirm, input } from "@inquirer/prompts";
 import { defaultLinuxPath, defaultWindowsPath } from "./core/constants";
 import { appLogger } from "./core/logger";
+import fs from "node:fs";
 
 const logger = appLogger('Setup');
 
 export async function StartSetup() {
   console.clear();
   const isWindows = process.platform === "win32";
-  let gameExe;
+  let gameDir;
 
   // Check default install locations for game
   if (isWindows) {
     logger.debug(`Checking ${defaultWindowsPath} for game executable...`);
-    if (await Bun.file(defaultWindowsPath).exists()) gameExe = defaultWindowsPath;
+    if (fs.existsSync(defaultWindowsPath)) gameDir = defaultWindowsPath;
   } else {
     logger.debug(`Checking ${defaultLinuxPath} for game executable...`);
-    if (await Bun.file(defaultLinuxPath).exists()) gameExe = defaultLinuxPath;
+    if (fs.existsSync(defaultLinuxPath)) gameDir = defaultLinuxPath;
   }
 
   // Game not found in default directory. Ask user for location.
-  if (gameExe === undefined) {
-    logger.warn("Game couldn't be found in the default location. Please provide the path of your OmegaStrikers.exe.");
-    logger.info(`It should be formatted like: ${isWindows ? defaultWindowsPath : defaultLinuxPath}`);
+  if (gameDir === undefined) {
+    logger.warn("Game couldn't be found in the default location. Please provide the path containing your OmegaStrikers.exe.");
+    logger.info(`It should be formatted like: ${isWindows ? defaultWindowsPath : defaultLinuxPath} (no .exe included)`);
     const userPath = await input({
       message: 'Path: ',
       required: true,
     });
 
-    if (!await Bun.file(userPath).exists()) {
+    if (!fs.existsSync(userPath)) {
       logger.error(`Game couldn't be found at that location. Please verify and run the app again.`);
       process.exit(0);
     }
     
-    gameExe = userPath;
+    gameDir = userPath;
   }
 
-  // Game verified to be at the location of 'gameExe'.
+  // Game verified to be at the location of 'gameDir'.
   // Now we'll outline what's going to happen and ask for continue perms
 
   console.clear();
@@ -47,7 +48,7 @@ export async function StartSetup() {
   });
   if (!shouldStart) process.exit(0);
 
-  await runSetup(gameExe, isWindows);
+  await runSetup(gameDir, isWindows);
 }
 
 
