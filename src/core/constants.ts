@@ -1,13 +1,15 @@
-// Just a central file to edit constant variables across updates.
-// I don't recommend changing this unless you know what you are doing.
+// Just for some helpful global consts
 
-export const version = '1.0.0-pre1';
-export const ClarionAPI = 'https://api.clarioncorp.net';
-export const OdyAPI = 'https://prometheus-proxy.odysseyinteractive.gg/api';
-export const steam_app_id = '1869590';
+export const version = '2.0.0';
 
-// File Paths
-export const proton_root = '.steam/steam/steamapps/compatdata/1869590/pfx/drive_c/'; // prefix
+export const CCAPI = "https://api.clarioncorp.net";
+// export const AppAPI = "https://api.aimis.app";
+export const AppAPI = "http://localhost:12240"; // testing
 
-export const windows_default_gamedir = 'C:/Program Files (x86)/Steam/steamapps/common/OmegaStrikers';
-export const linux_default_gamedir = '.steam/steam/steamapps/common/OmegaStrikers';
+
+// Paths
+export const defaultWindowsPath = "C:\\Program Files (x86)\\Steam\\steamapps\\common\\OmegaStrikers";
+export const defaultLinuxPath = "~/.local/share/Steam/steamapps/common/OmegaStrikers";
+
+export const dataDirName = "ATLAS_Server";
+export const UE4SS_URL = `${AppAPI}/assets/ue4ss/UE4SS_v3.0.1-repacked.zip`; // repacked version with less bloat & good settings (must point to a zip)
