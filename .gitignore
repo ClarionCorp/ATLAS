@@ -6,6 +6,7 @@ out
 dist
 *.tgz
 src/mods/mods.zip
+src/bots/vigil.bundle
 
 # code coverage
 coverage

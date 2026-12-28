@@ -1,6 +1,7 @@
 import AdmZip from "adm-zip";
 import { existsSync } from "node:fs";
 import { version } from "../src/core/constants";
+import "./bundle-vigil"; // writes src/bots/vigil.bundle
 
 const iconPath = "icon.ico";
 

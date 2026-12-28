@@ -1,5 +1,5 @@
 local ModName = "ATLASHostMod"
-local ModVersion = "1.2.2"
+local ModVersion = "1.3.0"
 
 -- Hosts ATLAS Servers. Players can join with ATLASClientMod.
 -- Host is forced to spectate, playing and hosting not supported yet.
@@ -765,6 +765,7 @@ end)
 --   --autoEnd=<0|1>            send everyone to the menu at EndGame
 --   --endDelay=<s>             wait into EndGame before that
 --   --emptyRestart=<s>         restart a started match left empty this long (0 = never)
+--   --bots=<n>                 add up to n bots, filling both teams to three (needs VIGILMod, see bots.lua)
 --   --maxFps=<n>               frame cap while auto-hosting (0 = uncapped, which crashed a headless host)
 local function LoadHostConfig()
     local function Num(name, default)
@@ -790,6 +791,7 @@ local function LoadHostConfig()
         autoEnd = Num("autoend", 1) ~= 0,
         endGameDelaySeconds = Num("enddelay", 0),
         emptyRestartSeconds = Num("emptyrestart", 5),
+        bots = Num("bots", 0),
         maxFps = Num("maxfps", 768),
         -- The engine's own -port=<n> sets the listen port; read only to log it.
         port = Num("port", PORT),
@@ -801,12 +803,13 @@ local HostConfig = LoadHostConfig()
 MatchRules.setsToWin = HostConfig.setsToWin
 MatchRules.goalsToWinSet = HostConfig.goalsToWinSet
 Log("Host config: autoHost=%s customLobby=%s port=%s maxFps=%s map=%s format=%s role=%s minPlayers=%s maxPlayers=%s startDelay=%s setsToWin=%s "
-    .. "goalsToWinSet=%s autoEnd=%s endDelay=%s emptyRestart=%s",
+    .. "goalsToWinSet=%s autoEnd=%s endDelay=%s emptyRestart=%s bots=%s",
     tostring(HostConfig.autoHost), tostring(HostConfig.customLobby), tostring(HostConfig.port), tostring(HostConfig.maxFps),
     tostring(HostConfig.map), tostring(HostConfig.format), tostring(HostConfig.role),
     tostring(HostConfig.minPlayers), tostring(HostConfig.maxPlayers), tostring(HostConfig.startDelaySeconds),
     tostring(HostConfig.setsToWin), tostring(HostConfig.goalsToWinSet),
-    tostring(HostConfig.autoEnd), tostring(HostConfig.endGameDelaySeconds), tostring(HostConfig.emptyRestartSeconds))
+    tostring(HostConfig.autoEnd), tostring(HostConfig.endGameDelaySeconds), tostring(HostConfig.emptyRestartSeconds),
+    tostring(HostConfig.bots))
 
 Info.Init(Log)
 
@@ -1007,6 +1010,12 @@ local function UpdateInfo(gm, phase)
 end
 Checks[#Checks + 1] = { "Info", UpdateInfo }
 
+if HostConfig.bots > 0 then
+  local Bots = require("bots")
+  local on = Bots.Init({ Log = Log, count = HostConfig.bots, GetGameInstance = GetGameInstance, GetGameMode = GetGameMode })
+  if on then Checks[#Checks + 1] = { "Bots", Bots.Check } end
+end
+
 -- Tick timing, since a headless host can't show its own hitches: each tick runs inside one server frame, so a slow one stalls replication for every client.
 -- Logs any tick over SLOW_TICK_MS, plus a summary every TICK_REPORT_SECONDS.
 local SLOW_TICK_MS = 2
@@ -1014,6 +1023,7 @@ local TICK_REPORT_SECONDS = 60
 local TickStats = { count = 0, totalMs = 0, maxMs = 0, since = os.time() }
 
 local function Tick()
+    if VIGIL_IsGameThread and not VIGIL_IsGameThread() then return end -- only exists with --bots, see bots.hpp
     local started = os.clock()
     local gm = GetGameMode()
     local lookupMs = (os.clock() - started) * 1000
@@ -1039,6 +1049,7 @@ end
 
 if #Checks > 0 then
     LoopAsync(1000, function()
+        if VIGIL_IsRestarting and VIGIL_IsRestarting() then return true end
         ExecuteInGameThread(Tick)
         return false
     end)
