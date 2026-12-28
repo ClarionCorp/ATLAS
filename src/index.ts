@@ -1,1 +1,3 @@
-console.log("Hello via Bun!");
+import { StartSetup } from "./setup";
+
+await StartSetup();
