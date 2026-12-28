@@ -32,6 +32,7 @@ export const serverArgs: ServerArg[] = [
     choices: ["normal", "ranked", "quickplay", "practice", "rgm", "tournament", "test"],
   },
   { name: "minPlayers", type: "number", description: "Auto start once this many players joined, 0 = start manually (default: 6)", autoStartOnly: true },
+  { name: "maxPlayers", type: "number", description: "Allow this amount of players to join the server (default: 6, max: 32)" },
   { name: "startDelay", type: "number", description: "Seconds to wait after reaching minPlayers (default: 5)", autoStartOnly: true },
   { name: "maxSets", type: "number", description: "Sets needed to win the match (default: 3)" },
   { name: "maxRounds", type: "number", description: "Goals needed to win a set (default: 3)" },

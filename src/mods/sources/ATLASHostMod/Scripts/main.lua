@@ -1,11 +1,28 @@
 local ModName = "ATLASHostMod"
-local ModVersion = "1.1.2"
-
-print(string.format("\n=== %s v%s Loaded ===\n", ModName, ModVersion))
+local ModVersion = "1.2.2"
 
 -- Hosts ATLAS Servers. Players can join with ATLASClientMod.
 -- Host is forced to spectate, playing and hosting not supported yet.
--- Native functions (LANServer_*) come from this mod's own dlls/main.dll.
+-- Native functions (ATLASHost_*) come from this mod's own dlls/main.dll.
+
+if not ATLASHost_GetCommandLine then
+  print(string.format("[%s] ATLASHost_GetCommandLine missing; is the mod's dlls/main.dll in place? Not hosting\n", ModName))
+  return
+end
+
+local CmdLine = ATLASHost_GetCommandLine():lower()
+
+local function HasFlag(name)
+  return CmdLine:find("%-" .. name .. "%f[^%w]") ~= nil
+end
+
+-- Unless launched as a host, the mod does nothing at all: no hooks, commands, keybinds or tick.
+if not (HasFlag("atlashost") or HasFlag("customlobby")) then
+  print(string.format("[%s] Not launched with --atlasHost or --customLobby; inactive\n", ModName))
+  return
+end
+
+print(string.format("\n=== %s v%s Loaded ===\n", ModName, ModVersion))
 
 local UEHelpers = require("UEHelpers")
 local GameData = require("gamedata")
@@ -249,7 +266,7 @@ local function Str(v)
 end
 
 -- GameInfo normally comes from the backend through HandleGameInfoRequestComplete.
--- UE4SS can't build that struct from Lua, so this file builds each field as ImportText and the native LANServer_ApplyGameInfo imports it.
+-- UE4SS can't build that struct from Lua, so this file builds each field as ImportText and the native ATLASHost_ApplyGameInfo imports it.
 local ALL_CHARACTERS = GameData.Characters
 local ALL_POWERUPS = GameData.PowerUps
 local WHEEL_EMOTICONS = GameData.WheelEmoticons
@@ -363,8 +380,8 @@ end
 -- extraIds: backend player IDs the server can't see on its own.
 -- Must run on the game thread.
 local function ApplyGameInfo(extraIds)
-    if not LANServer_ApplyGameInfo then
-        Log("LANServer_ApplyGameInfo missing; is the mod's dlls/main.dll in place?")
+    if not ATLASHost_ApplyGameInfo then
+        Log("ATLASHost_ApplyGameInfo missing; is the mod's dlls/main.dll in place?")
         return false
     end
 
@@ -395,7 +412,7 @@ local function ApplyGameInfo(extraIds)
     local fields = { GamePlayers = "(" .. table.concat(gamePlayers, ",") .. ")" }
     for k, v in pairs(STATIC_GAME_INFO_FIELDS) do fields[k] = v end
 
-    local ok, message = LANServer_ApplyGameInfo(fields)
+    local ok, message = ATLASHost_ApplyGameInfo(fields)
     Log("GameInfo for %d player(s): %s - %s", #players, ok and "ok" or "FAILED", tostring(message))
     return ok
 end
@@ -596,7 +613,7 @@ end)
 -- host <map> [format] [play|spectate]; the role can also come second, e.g. `host drums play`.
 -- onGameThread: the caller is already running as a game-thread action (the tick).
 -- It must not queue another one: UE4SS runs its single, shared game-thread queue with std::remove_if,
--- so appending to it from inside an action can reallocate the vector mid-iteration. That hung or crashed -atlasHost hosts at boot.
+-- so appending to it from inside an action can reallocate the vector mid-iteration. That hung or crashed --atlasHost hosts at boot.
 local HostedMap, HostedFormat = nil, nil -- keys of the last map/format opened, for info.json
 local LastHostAt = nil -- os.time() of the last open, so auto host waits out a load already underway
 
@@ -735,47 +752,45 @@ RegisterKeyBind(Key.F8, function()
     Host(DEFAULT_MAP, DEFAULT_FORMAT)
 end)
 
--- Host settings: launch args (case-insensitive), else these defaults. Only -atlasHost and -customLobby turn auto-hosting on.
---   -atlasHost                auto-host
---   -customLobby              auto-host a custom lobby before each match; its owner picks the settings and starts
---   -atlasMap=<map>           map key (see gamedata.lua)
---   -atlasMode=<format>       format key (see gamedata.lua)
---   -atlasMinPlayers=<n>      auto start once n players joined (0 = start manually)
---   -atlasStartDelay=<s>      wait after reaching minPlayers
---   -atlasMaxSets=<n>         sets to win the match
---   -atlasMaxRounds=<n>       goals to win a set
---   -atlasAutoEnd=<0|1>       send everyone to the menu at EndGame
---   -atlasEndDelay=<s>        wait into EndGame before that
---   -atlasEmptyRestart=<s>    restart a started match left empty this long (0 = never)
---   -atlasMaxFps=<n>          frame cap while auto-hosting (0 = uncapped, which crashed a headless host)
+-- Host settings: launch args (case-insensitive, - or --), else these defaults. Only --atlasHost and --customLobby turn auto-hosting on.
+--   --atlasHost                auto-host
+--   --customLobby              auto-host a custom lobby before each match; its owner picks the settings and starts
+--   --map=<map>                map key (see gamedata.lua)
+--   --mode=<format>            format key (see gamedata.lua)
+--   --minPlayers=<n>           auto start once n players joined (0 = start manually)
+--   --maxPlayers=<n>           the custom lobby's starting size, both teams together (1-32)
+--   --startDelay=<s>           wait after reaching minPlayers
+--   --maxSets=<n>              sets to win the match
+--   --maxRounds=<n>            goals to win a set
+--   --autoEnd=<0|1>            send everyone to the menu at EndGame
+--   --endDelay=<s>             wait into EndGame before that
+--   --emptyRestart=<s>         restart a started match left empty this long (0 = never)
+--   --maxFps=<n>               frame cap while auto-hosting (0 = uncapped, which crashed a headless host)
 local function LoadHostConfig()
-    local cmdLine = (LANServer_GetCommandLine and LANServer_GetCommandLine() or ""):lower()
-    if not LANServer_GetCommandLine then
-        Log("LANServer_GetCommandLine missing; is the mod's dlls/main.dll in place? Launch args are ignored")
-    end
     local function Num(name, default)
-        local value = tonumber(cmdLine:match("%-" .. name .. "=(%d+)"))
+        local value = tonumber(CmdLine:match("%-" .. name .. "=(%d+)"))
         if value == nil then return default end
         return value
     end
     local function Text(name, default)
-        return cmdLine:match("%-" .. name .. "=(%w+)") or default
+        return CmdLine:match("%-" .. name .. "=(%w+)") or default
     end
 
     local config = {
-        autoHost = cmdLine:find("%-atlashost%f[^%w]") ~= nil,
-        customLobby = cmdLine:find("%-customlobby%f[^%w]") ~= nil,
-        map = Text("atlasmap", DEFAULT_MAP),
-        format = Text("atlasmode", DEFAULT_FORMAT),
+        autoHost = HasFlag("atlashost"),
+        customLobby = HasFlag("customlobby"),
+        map = Text("map", DEFAULT_MAP),
+        format = Text("mode", DEFAULT_FORMAT),
         role = "spectate",
-        minPlayers = Num("atlasminplayers", 6),
-        startDelaySeconds = Num("atlasstartdelay", 5),
-        setsToWin = Num("atlasmaxsets", 3),
-        goalsToWinSet = Num("atlasmaxrounds", 3),
-        autoEnd = Num("atlasautoend", 1) ~= 0,
-        endGameDelaySeconds = Num("atlasenddelay", 0),
-        emptyRestartSeconds = Num("atlasemptyrestart", 5),
-        maxFps = Num("atlasmaxfps", 768),
+        minPlayers = Num("minplayers", 6),
+        maxPlayers = Num("maxplayers", 6),
+        startDelaySeconds = Num("startdelay", 5),
+        setsToWin = Num("maxsets", 3),
+        goalsToWinSet = Num("maxrounds", 3),
+        autoEnd = Num("autoend", 1) ~= 0,
+        endGameDelaySeconds = Num("enddelay", 0),
+        emptyRestartSeconds = Num("emptyrestart", 5),
+        maxFps = Num("maxfps", 768),
         -- The engine's own -port=<n> sets the listen port; read only to log it.
         port = Num("port", PORT),
     }
@@ -785,11 +800,11 @@ end
 local HostConfig = LoadHostConfig()
 MatchRules.setsToWin = HostConfig.setsToWin
 MatchRules.goalsToWinSet = HostConfig.goalsToWinSet
-Log("Host config: autoHost=%s customLobby=%s port=%s maxFps=%s map=%s format=%s role=%s minPlayers=%s startDelay=%s setsToWin=%s "
+Log("Host config: autoHost=%s customLobby=%s port=%s maxFps=%s map=%s format=%s role=%s minPlayers=%s maxPlayers=%s startDelay=%s setsToWin=%s "
     .. "goalsToWinSet=%s autoEnd=%s endDelay=%s emptyRestart=%s",
     tostring(HostConfig.autoHost), tostring(HostConfig.customLobby), tostring(HostConfig.port), tostring(HostConfig.maxFps),
     tostring(HostConfig.map), tostring(HostConfig.format), tostring(HostConfig.role),
-    tostring(HostConfig.minPlayers), tostring(HostConfig.startDelaySeconds),
+    tostring(HostConfig.minPlayers), tostring(HostConfig.maxPlayers), tostring(HostConfig.startDelaySeconds),
     tostring(HostConfig.setsToWin), tostring(HostConfig.goalsToWinSet),
     tostring(HostConfig.autoEnd), tostring(HostConfig.endGameDelaySeconds), tostring(HostConfig.emptyRestartSeconds))
 

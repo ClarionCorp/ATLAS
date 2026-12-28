@@ -46,7 +46,9 @@ async function main() {
 
   const stopConsole = await startConsole();
   const exitCode = await runGame(["-atlasHost", "-nullrhi", "-nosound", ...args], (line) => {
-    if (line.includes("[ATLASHostMod]")) serverLogger.info(line)
+    if (line.includes("error")) serverLogger.error(line)
+    else if (line.includes("[ATLASHostMod]")) serverLogger.info(line)
+    else if (line.includes("[ATLASHostInjector]")) serverLogger.warn(line)
     else gameLogger.verbose(line);
   });
   stopConsole();

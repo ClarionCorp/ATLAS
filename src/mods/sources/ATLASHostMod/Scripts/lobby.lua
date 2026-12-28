@@ -1,4 +1,4 @@
--- -customLobby: players wait in a fake custom lobby before each match. The host listens on the main menu map, so clients
+-- --customLobby: players wait in a fake custom lobby before each match. The host listens on the main menu map, so clients
 -- see the game's own lobby screen, and everyone travels to the chosen map on Start. See Claude/LocalServerNotes.md.
 local Lobby = {}
 
@@ -15,7 +15,7 @@ local MATCH_SETTLE_SECONDS = 3 -- after the last player arrives, so their team's
 local TRAVEL_NOTICE_MS = 250 -- lets the travel notice reach clients before the connection goes down
 
 local TEAM_ONE, TEAM_TWO, SPECTATORS = 1, 2, 0 -- EAssignedTeam
-local MAX_TEAM_SIZE = 3
+local MAX_PLAYERS = 32
 local FORMATS = { GFD_Ranked = true, GFD_QuickPlay = true, GFD_RGM = true } -- the ones the lobby screen knows
 local DEFAULT_FORMAT = "GFD_Ranked"
 
@@ -107,6 +107,10 @@ local function DefaultOptions()
   }
 end
 
+local function ClampPlayers(total)
+  return math.max(1, math.min(MAX_PLAYERS, math.floor(total)))
+end
+
 local function NewState()
   return {
     id = string.format("%s%x-%x", ID_PREFIX, os.time(), math.random(0, 0xffffff)),
@@ -116,7 +120,7 @@ local function NewState()
     ready = {}, -- id -> true
     order = {}, -- player IDs, in the order they joined
     players = {}, -- id -> { name, profile, team, lostAt }
-    teamSize = MAX_TEAM_SIZE,
+    maxPlayers = ClampPlayers(Deps.config.maxPlayers), -- both teams together
     allowSpectators = true,
     options = DefaultOptions(),
   }
@@ -130,9 +134,15 @@ local function TeamIds(team)
   return ids
 end
 
+-- Team 1 gets the extra slot when the total is odd.
+local function TeamSize(team, maxPlayers)
+  local total = maxPlayers or State.maxPlayers
+  return team == TEAM_ONE and (total + 1) // 2 or total // 2
+end
+
 local function HasRoom(team)
   if team == SPECTATORS then return State.allowSpectators end
-  return #TeamIds(team) < State.teamSize
+  return #TeamIds(team) < TeamSize(team)
 end
 
 local function SmallerTeam()
@@ -165,9 +175,9 @@ local function RosterJson()
     adminIds = Keys(State.admins),
     guestIds = guests,
     team1Ids = TeamIds(TEAM_ONE),
-    team1Size = State.teamSize,
+    team1Size = TeamSize(TEAM_ONE),
     team2Ids = TeamIds(TEAM_TWO),
-    team2Size = State.teamSize,
+    team2Size = TeamSize(TEAM_TWO),
     spectatorIds = TeamIds(SPECTATORS),
     allowSpectators = State.allowSpectators,
     readyPlayerIds = Keys(State.ready),
@@ -360,12 +370,13 @@ function Actions.options(from, ...)
   Broadcast("custom-lobby-game-options-v1", OptionsJson())
 end
 
-function Actions.lobby(from, name, teamSize, spectators)
+function Actions.lobby(from, name, maxPlayers, spectators)
   if not CanManage(from) then return false end
   if name and name ~= "" then State.name = name end
-  local size = math.floor(tonumber(teamSize) or State.teamSize)
-  size = math.max(1, math.min(MAX_TEAM_SIZE, size))
-  if size >= #TeamIds(TEAM_ONE) and size >= #TeamIds(TEAM_TWO) then State.teamSize = size end
+  local total = ClampPlayers(tonumber(maxPlayers) or State.maxPlayers)
+  if #TeamIds(TEAM_ONE) <= TeamSize(TEAM_ONE, total) and #TeamIds(TEAM_TWO) <= TeamSize(TEAM_TWO, total) then
+    State.maxPlayers = total
+  end
   State.allowSpectators = spectators == "1" or #TeamIds(SPECTATORS) > 0
 end
 
