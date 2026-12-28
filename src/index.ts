@@ -4,8 +4,11 @@ import { StartSetup } from "./setup";
 import { mkdir } from "node:fs/promises";
 import { appLogger } from "./core/logger";
 import { updateMods } from "./core/updater";
+import { runGame } from "./core/game";
 
 const logger = appLogger('App');
+const gameLogger = appLogger('Game');
+const serverLogger = appLogger('Server');
 
 async function main() {
   const dataDir = getDataDir();
@@ -19,7 +22,12 @@ async function main() {
   logger.info("Checking for mod updates...");
   await updateMods();
 
-  
+  const exitCode = await runGame(["-atlasHost", "-customLobby", "-nullrhi", "-nosound"], (line) => {
+    if (line.includes("[ATLASHostMod]")) serverLogger.info(line)
+    else gameLogger.verbose(line);
+  });
+  console.log('');
+  logger.info(`Game exited with code ${exitCode}`);
 }
 
 main();

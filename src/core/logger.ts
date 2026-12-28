@@ -9,8 +9,8 @@ export function appLogger(
 ) {
   const levels: LogLevel[] = ['verbose', 'debug', 'info', 'warn', 'error', 'success']
   const levelColor: Record<LogLevel, (txt: string) => string> = {
-    verbose: chalk.magenta,
-    debug: chalk.gray,
+    verbose: chalk.gray,
+    debug: chalk.magenta,
     info: chalk.cyan,
     warn: chalk.yellow,
     error: chalk.red,
