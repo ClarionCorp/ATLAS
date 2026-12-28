@@ -3,14 +3,14 @@ import { defaultLinuxPath, defaultWindowsPath } from "./core/constants";
 import { appLogger } from "./core/logger";
 import os from "node:os";
 import fs from "node:fs";
-import path from "node:path";
+import path, { join } from "node:path";
+import { cp } from "node:fs/promises";
 
 const logger = appLogger('Setup');
 
 const hasGame = (dir: string) => fs.existsSync(path.join(dir, "OmegaStrikers.exe"));
 
-
-export async function StartSetup() {
+export async function StartSetup(dataDir: string) {
   console.clear();
   const isWindows = process.platform === "win32";
   let gameDir;
@@ -45,17 +45,25 @@ export async function StartSetup() {
 
   console.clear();
   logger.info(`The app will now COPY the game's files to its own folder, then install UE4SS and the required mods to it.`);
-  logger.info(`Please make sure you have at least 10 GB of disk space available. This setup doesn't check for it.`);
+  logger.info(`Please make sure you have at least 10 GB of disk space available @ ${dataDir}`);
   const shouldStart = await confirm({
     message: 'Continue? ',
     default: true,
   });
   if (!shouldStart) process.exit(0);
 
-  await runSetup(gameDir, isWindows);
+  await runSetup(gameDir, isWindows, dataDir);
 }
 
 
-async function runSetup(gameDir: string, isWindows: boolean) {
+async function runSetup(gameDir: string, isWindows: boolean, dataDir: string) {
+  await copyGameFiles(gameDir, dataDir);
 
+}
+
+async function copyGameFiles(gameDir: string, dataDir: string) {
+  const joined = join(dataDir, 'Game');
+  logger.info(`Copying files from ${gameDir} to ${joined}... (This may take a few minutes)`);
+  await cp(gameDir, joined, { recursive: true });
+  logger.success(`Copied files to data directory!`);
 }

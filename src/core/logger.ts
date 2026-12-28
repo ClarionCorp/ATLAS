@@ -1,19 +1,20 @@
 import chalk from 'chalk';
 
-export type LogLevel = 'verbose' | 'debug' | 'info' | 'warn' | 'error';
+export type LogLevel = 'verbose' | 'debug' | 'info' | 'warn' | 'error' | 'success';
 
 
 export function appLogger(
   name: string,
   minLevel: LogLevel = (process.env.LOG_LEVEL?.toLowerCase() as LogLevel) || 'info'
 ) {
-  const levels: LogLevel[] = ['verbose', 'debug', 'info', 'warn', 'error']
+  const levels: LogLevel[] = ['verbose', 'debug', 'info', 'warn', 'error', 'success']
   const levelColor: Record<LogLevel, (txt: string) => string> = {
     verbose: chalk.magenta,
     debug: chalk.gray,
     info: chalk.cyan,
     warn: chalk.yellow,
     error: chalk.red,
+    success: chalk.green,
   }
 
   const minIndex = levels.indexOf(minLevel)
@@ -47,5 +48,6 @@ export function appLogger(
     info:    (msg: any, ...a: any[]) => log('info',    msg, ...a),
     warn:    (msg: any, ...a: any[]) => log('warn',    msg, ...a),
     error:   (msg: any, ...a: any[]) => log('error',   msg, ...a),
+    success: (msg: any, ...a: any[]) => log('success', msg, ...a),
   }
 }

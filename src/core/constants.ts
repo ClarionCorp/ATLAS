@@ -2,6 +2,7 @@
 
 export const version = '2.0';
 
+export const dataDirName = "ATLAS_Server";
 
 
 
