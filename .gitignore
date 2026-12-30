@@ -6,6 +6,7 @@ out
 dist
 *.tgz
 src/mods/mods.zip
+src/bots/vigil.bundle
 
 # code coverage
 coverage
@@ -34,3 +35,4 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # Finder (MacOS) folder config
 .DS_Store
 /.bun-cache
+/lua

@@ -6,7 +6,8 @@
   "scripts": {
     "typecheck": "bun check",
     "zip": "bun run scripts/zip-mods.ts",
-    "start": "bun run src/index.ts",
+    "vigil": "bun run scripts/bundle-vigil.ts",
+    "start":"bun run src/index.ts",
     "build": "bun run scripts/build.ts"
   },
   "devDependencies": {
